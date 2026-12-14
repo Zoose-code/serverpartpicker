@@ -8,34 +8,42 @@ Built with Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tail
 
 ## Quick start
 
-Requirements: Node.js 20+ and PostgreSQL 14+ (the `pg_trgm` extension is created by the migration).
+Requirements: [Node.js](https://nodejs.org) 22 or newer (20.19+ also runs the app; the unit tests need 22.12+). Nothing else — no database to install.
 
 ```bash
-cp .env.example .env          # set DATABASE_URL
+npm install
 ```
 
 ```bash
-npm install                   # also runs prisma generate
+npm run dev
 ```
 
-```bash
-npm run db:setup              # apply migrations, generate the client, seed products and featured builds
-```
+Open http://localhost:3000. The first run takes a little longer: it creates a local PostgreSQL database in
+`.data/postgres` (bundled via the `embedded-postgres` package, listening on localhost only), loads the product
+catalogue and featured builds, and starts the app. Later runs reuse the same data. Press Ctrl+C to stop both the app
+and the database.
 
-```bash
-npm run dev                   # http://localhost:3000
-```
-
-Production: `npm run build && npm start`. The build prerenders catalogue pages, so the database must be reachable
-during `next build`.
-
-| Script | Purpose |
+| Command | What it does |
 | --- | --- |
-| `npm test` | Compatibility-engine unit tests (Vitest, runs against the seed data, no database needed) |
+| `npm run dev` | Development server with the bundled database (or your own, see below) |
+| `npm start` | Production server; builds first if there is no build yet |
+| `npm run build` | Production build (the database is started for prerendering) |
+| `npm run db:seed` | Reload the catalogue and featured builds (your own builds are kept) |
+| `npm test` | Compatibility-engine unit tests (no database needed) |
 | `npm run test:e2e` | Browser walkthrough against a running server (`BASE=http://localhost:3000`, needs Playwright) |
 | `npm run typecheck` | TypeScript |
-| `npm run db:seed` | Re-seed (idempotent upserts) |
-| `npm run prices:sync` | Import prices from configured providers (see Pricing) |
+
+To start over with a fresh database, stop the app and delete the `.data` folder.
+
+### Using your own PostgreSQL
+
+Set `DATABASE_URL` in `.env` (see `.env.example`) and the same commands use that server instead of the bundled one;
+migrations and the first seed are applied automatically. PostgreSQL 14 or newer is required, and the `pg_trgm`
+extension must be available (it is part of the standard contrib package). The bundled database uses port 54329; set
+`SPP_DB_PORT` to change it.
+
+The bundled PostgreSQL refuses to run as the root user. In root-only environments (for example some containers) it
+runs as a separate `postgres` user, which must be able to open the project folder; otherwise use `DATABASE_URL`.
 
 ## What's in it
 
@@ -93,8 +101,11 @@ Manufacturer list prices (e.g. AMD/Intel 1ku pricing) are shown separately as li
 collect yourself (`docs/prices.example.csv` shows the columns; rows with a price of 0 are skipped):
 
 ```bash
-PRICE_CSV=./prices.csv APP_URL=http://localhost:3000 ADMIN_TOKEN=... npm run prices:sync
+PRICE_CSV=./prices.csv npm run prices:sync
 ```
+
+If the app is running, also set `APP_URL` and `ADMIN_TOKEN` so the sync can refresh its cached catalogue;
+otherwise cached pages pick up the new prices within a few hours or on the next restart.
 
 Offers from non-sample providers are shown without the Sample label and link to the retailer. Implement
 `PriceProvider` for a retailer or distributor API to automate this.

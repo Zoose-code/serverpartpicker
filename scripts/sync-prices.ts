@@ -3,6 +3,7 @@
  *
  *   PRICE_CSV=./prices.csv npm run prices:sync
  *
+ * Run through the launcher (npm run prices:sync), which provides DATABASE_URL for the bundled database.
  * After syncing, the running app's catalogue cache is revalidated through
  * POST /api/admin/revalidate when APP_URL and ADMIN_TOKEN are set (otherwise
  * cached pages refresh within the cache lifetime, at most a few hours).

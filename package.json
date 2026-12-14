@@ -2,20 +2,21 @@
   "name": "serverpartpicker",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "^20.19 || ^22.12 || >=24.0"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "postinstall": "prisma generate",
-    "typecheck": "tsc --noEmit -p .",
+    "dev": "node scripts/launch.mjs dev",
+    "build": "node scripts/launch.mjs build",
+    "start": "node scripts/launch.mjs start",
     "test": "vitest run",
-    "test:watch": "vitest",
+    "test:e2e": "node scripts/e2e.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "db:seed": "node scripts/launch.mjs seed",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:setup": "prisma migrate deploy && prisma generate && tsx prisma/seed.ts",
-    "prices:sync": "tsx scripts/sync-prices.ts",
-    "test:e2e": "node scripts/e2e.mjs"
+    "prices:sync": "node scripts/launch.mjs prices",
+    "test:watch": "vitest",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -36,6 +37,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "dotenv": "^18.0.10",
+    "embedded-postgres": "18.7.0-beta.19",
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
