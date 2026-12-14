@@ -7,6 +7,7 @@ import { BuildActions } from "@/components/build/build-actions";
 import { BuildPartsTable } from "@/components/build/parts-table";
 import { AiPanel, CompatReport, MemoryPanel, MissingParts, PciePanel, PowerPanel, SummaryPanel } from "@/components/build/report";
 import { StatusBadge } from "@/components/ui";
+import { buildToMarkdown } from "@/lib/build-export";
 import { fmtDateTime } from "@/lib/format";
 import { USE_CASE_LABELS } from "@/lib/server/build-labels";
 import { getBuildView } from "@/lib/server/builds";
@@ -41,7 +42,12 @@ async function BuildDetail({ params }: { params: Params }) {
             Updated {fmtDateTime(build.updatedAt)} · Evaluated at {build.inputVoltage} V input · {build.visibility === "PUBLIC" ? "Public" : "Unlisted"}
           </p>
         </div>
-        <BuildActions buildId={build.id} isOwner={build.isOwner} />
+        <BuildActions
+          buildId={build.id}
+          isOwner={build.isOwner}
+          text={buildToMarkdown(build)}
+          fileName={`${build.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "build"}.md`}
+        />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">

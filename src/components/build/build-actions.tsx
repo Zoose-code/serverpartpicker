@@ -1,15 +1,20 @@
 "use client";
 
-import { Check, Copy, CopyPlus, LoaderCircle, Pencil } from "lucide-react";
+import { Check, Copy, CopyPlus, Download, FileText, LoaderCircle, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-/** Actions on the read-only build page: copy link, clone, or edit when this browser owns the build. */
-export function BuildActions({ buildId, isOwner }: { buildId: string; isOwner: boolean }) {
+/**
+ * Actions on the read-only build page: copy the link, copy or download the
+ * build as text (for places a localhost link cannot reach, such as an AI
+ * chat), clone, or edit when this browser owns the build.
+ */
+export function BuildActions({ buildId, isOwner, text, fileName }: { buildId: string; isOwner: boolean; text: string; fileName: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -29,6 +34,37 @@ export function BuildActions({ buildId, isOwner }: { buildId: string; isOwner: b
       >
         {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
         {copied ? "Link copied" : "Copy link"}
+      </button>
+      <button
+        type="button"
+        className="btn"
+        title="Copies the parts list and compatibility report as text you can paste anywhere"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setCopiedText(true);
+            setTimeout(() => setCopiedText(false), 1800);
+          } catch {
+            setError("Copy failed — use Download .md instead");
+          }
+        }}
+      >
+        {copiedText ? <Check className="size-3.5 text-ok" /> : <FileText className="size-3.5" />}
+        {copiedText ? "Text copied" : "Copy as text"}
+      </button>
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fileName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}
+      >
+        <Download className="size-3.5" /> Download .md
       </button>
       {isOwner ? (
         <Link href={`/builder/${buildId}`} className="btn btn-primary">
