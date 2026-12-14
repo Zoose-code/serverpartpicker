@@ -90,7 +90,7 @@ export const MEMORY = products("memory", [
     model: "128GB DDR5-4800 3DS RDIMM",
     partNumber: "HMCT04MEBRA129N",
     specStatus: "CROSS_CHECKED",
-    sources: [{ label: "SK hynix DDR5 module specification", url: "https://serverflow.ru/upload/iblock/602/75dz47vecfn4s0it8fsbpotir13k1hop/Спецификация SK hynix DDR5.pdf" }],
+    sources: [{ label: "SK hynix DDR5 module specification", url: "https://serverflow.ru/upload/iblock/602/75dz47vecfn4s0it8fsbpotir13k1hop/%D0%A1%D0%BF%D0%B5%D1%86%D0%B8%D1%84%D0%B8%D0%BA%D0%B0%D1%86%D0%B8%D1%8F%20SK%20hynix%20DDR5.pdf" }],
     sample: { priceUsd: 1450, availability: "LIMITED" },
     specs: { generation: "DDR5", moduleType: "3DS-RDIMM", capacityGB: 128, speedMT: 4800, ecc: true, ranks: 4, organization: "x4", rankLabel: "4Rx4 (3DS 2H)", voltage: 1.1, casLatency: null, eccLayout: null },
   }),

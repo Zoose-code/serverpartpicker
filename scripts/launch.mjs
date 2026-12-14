@@ -114,6 +114,8 @@ async function startBundledDatabase() {
       password: DB_PASSWORD,
       port: DB_PORT,
       persistent: true,
+      // Always UTF-8: otherwise initdb follows the OS locale (e.g. WIN1252 on Windows), which cannot store all text.
+      initdbFlags: ["--encoding=UTF8", "--locale=C"],
       // PostgreSQL refuses to run as root; in root-only environments (containers) the library runs it as a "postgres" user.
       createPostgresUser: isRoot,
       onLog: () => {},
@@ -134,8 +136,30 @@ async function startBundledDatabase() {
   const { Client } = require("pg");
   const admin = new Client({ connectionString: adminUrl });
   await admin.connect();
-  const exists = await admin.query("select 1 from pg_database where datname = $1", [DB_NAME]);
-  if (!exists.rowCount) await admin.query(`create database "${DB_NAME}"`);
+  const createDb = () =>
+    admin.query(`create database "${DB_NAME}" with encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0`);
+  const found = await admin.query("select pg_encoding_to_char(encoding) as enc from pg_database where datname = $1", [DB_NAME]);
+  if (!found.rowCount) {
+    await createDb();
+  } else if (found.rows[0].enc !== "UTF8") {
+    // Created by an earlier version with the OS default encoding. Recreate it if it holds no data yet.
+    const probe = new Client({ connectionString: adminUrl.replace(/\/postgres$/, `/${DB_NAME}`) });
+    await probe.connect();
+    const hasData = await probe
+      .query('select exists (select 1 from "Product") or exists (select 1 from "Build") as any')
+      .then((r) => r.rows[0].any)
+      .catch(() => false);
+    await probe.end();
+    if (hasData) {
+      await admin.end();
+      throw new Error(
+        `The bundled database uses the ${found.rows[0].enc} text encoding instead of UTF-8. Stop the app, delete the .data folder and run it again (this removes saved builds).`,
+      );
+    }
+    log(`Recreating the empty database with UTF-8 encoding (was ${found.rows[0].enc}) …`);
+    await admin.query(`drop database "${DB_NAME}"`);
+    await createDb();
+  }
   await admin.end();
 
   process.env.DATABASE_URL = `postgresql://${DB_USER}:${DB_PASSWORD}@localhost:${DB_PORT}/${DB_NAME}`;
@@ -165,6 +189,12 @@ async function main() {
     log("Using the database from DATABASE_URL.");
     const check = await canConnect(process.env.DATABASE_URL);
     if (!check.ok) throw new Error(`Cannot connect to DATABASE_URL: ${check.error?.message}. Remove DATABASE_URL to use the bundled database instead.`);
+    const { Client } = require("pg");
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    const enc = (await client.query("show server_encoding")).rows[0].server_encoding;
+    await client.end();
+    if (enc !== "UTF8") throw new Error(`The database in DATABASE_URL uses the ${enc} encoding; ServerPartPicker needs a UTF8 database.`);
   } else {
     stopDatabase = await startBundledDatabase();
   }
