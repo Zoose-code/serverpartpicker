@@ -1,0 +1,169 @@
+// ServerPartPicker database schema.
+//
+// Design notes
+// - Product holds the fields common to every component. Category-specific
+//   technical data lives in `specs` (JSONB) and is validated by the zod schemas
+//   in src/lib/domain/specs.ts before it is written (seed + admin API). This keeps
+//   adding a new category or attribute a code-only change while still giving
+//   strongly typed access in the application.
+// - Prices are never stored on Product. They live in Offer rows linked to a
+//   Retailer; every offer records whether it is sample data or came from a live
+//   price provider (see src/lib/pricing).
+// - Builds are owned by an anonymous owner token (hashed). Anyone with the link
+//   can view a build; only the owner token can modify it.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Category {
+  CPU
+  MOTHERBOARD
+  MEMORY
+  GPU
+  STORAGE
+  PSU
+  CHASSIS
+  COOLER
+  NETWORK
+  ACCESSORY
+}
+
+enum Availability {
+  IN_STOCK
+  LIMITED
+  BACKORDER
+  OUT_OF_STOCK
+  DISCONTINUED
+  UNKNOWN
+}
+
+/// How the product's specifications were sourced.
+enum SpecStatus {
+  /// Key fields cross-checked against manufacturer or retailer listings.
+  CROSS_CHECKED
+  /// Compiled from widely published manufacturer launch specifications.
+  COMPILED
+  /// Some fields are unknown and stored as null; the compatibility engine
+  /// treats unknown values as warnings instead of guessing.
+  INCOMPLETE
+}
+
+enum Visibility {
+  /// Viewable by anyone with the link, not listed publicly.
+  UNLISTED
+  /// Listed on the public builds page.
+  PUBLIC
+}
+
+model Manufacturer {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String    @unique
+  website   String?
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id             String       @id @default(cuid())
+  slug           String       @unique
+  category       Category
+  /// Product line / type inside the category, e.g. "AMD EPYC", "DDR5 RDIMM", "NVMe SSD".
+  subtype        String
+  manufacturerId String
+  manufacturer   Manufacturer @relation(fields: [manufacturerId], references: [id])
+  model          String
+  partNumber     String?
+  series         String?
+  releaseDate    DateTime?    @db.Date
+  /// Manufacturer list price (e.g. AMD/Intel 1ku pricing). Null when not published.
+  msrpUsd        Decimal?     @db.Decimal(12, 2)
+  msrpNote       String?
+  imageUrl       String?
+  /// Category-specific specifications, validated by src/lib/domain/specs.ts.
+  specs          Json
+  specStatus     SpecStatus   @default(COMPILED)
+  /// [{ label, url }] references used when compiling the specifications.
+  specSources    Json         @default("[]")
+  notes          String?
+  /// Lower-cased denormalised text used for search (trigram indexed).
+  searchText     String
+  offers         Offer[]
+  buildItems     BuildItem[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([category])
+  @@index([category, subtype])
+  @@index([manufacturerId])
+  @@index([specs(ops: JsonbPathOps)], type: Gin)
+}
+
+model Retailer {
+  id       String  @id @default(cuid())
+  slug     String  @unique
+  name     String
+  website  String?
+  /// True for the built-in sample price source.
+  isSample Boolean @default(false)
+  offers   Offer[]
+}
+
+model Offer {
+  id            String       @id @default(cuid())
+  productId     String
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  retailerId    String
+  retailer      Retailer     @relation(fields: [retailerId], references: [id], onDelete: Cascade)
+  priceUsd      Decimal      @db.Decimal(12, 2)
+  url           String?
+  availability  Availability @default(UNKNOWN)
+  /// Sample prices are illustrative only and are always labelled in the UI.
+  isSample      Boolean      @default(true)
+  /// Identifier of the price provider that produced this offer.
+  source        String
+  lastCheckedAt DateTime     @default(now())
+
+  @@unique([productId, retailerId])
+  @@index([productId])
+}
+
+model Build {
+  id             String      @id
+  name           String
+  description    String?
+  /// general | homelab | ai | storage | virtualization | workstation
+  useCase        String      @default("general")
+  visibility     Visibility  @default(UNLISTED)
+  /// SHA-256 of the owner token cookie. Null for curated example builds.
+  ownerTokenHash String?
+  featured       Boolean     @default(false)
+  /// Facility input voltage used for PSU derating (120 or 230).
+  inputVoltage   Int         @default(230)
+  aiMode         Boolean     @default(false)
+  items          BuildItem[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([ownerTokenHash, updatedAt])
+  @@index([visibility, updatedAt])
+}
+
+model BuildItem {
+  id        String   @id @default(cuid())
+  buildId   String
+  build     Build    @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity  Int      @default(1)
+  addedAt   DateTime @default(now())
+
+  @@unique([buildId, productId])
+  @@index([buildId])
+}
